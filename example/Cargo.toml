@@ -1,0 +1,9 @@
+[package]
+name = "qa11x_rust_smoke"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-2.0-only"
+description = "Minimal smoke crate for sinfallas/base-rust QA-11X offline certification"
+publish = false
+
+[dependencies]

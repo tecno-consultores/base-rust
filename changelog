@@ -1,0 +1,4 @@
+2026-12-01 — QA-11X v3.0 Initial Hardened Implementation
+- Add Dockerfile-stable (rust:1-slim-trixie) with rustfmt, clippy, llvm-tools-preview, SHA-256 verified multi-arch binaries (cargo-llvm-cov, cargo-mutants, cargo-deny, cargo-cyclonedx, sccache) and sqlx-cli (postgres+rustls) in /usr/local/bin.
+- Add build.sh with --local mode, offline/read-only smoke validation over example/, and Trivy 0.76.2 (HIGH/CRITICAL=0) gate.
+- Align README.md, OCI labels, and metadata to GPL-2.0-only and explicit Dockerfile-stable build.

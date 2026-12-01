@@ -1,0 +1,8 @@
+example/target/
+example/lcov.info
+example/bom.json
+example/mutants.out/
+graphify-out/
+.DS_Store
+*.sbom.json
+/tmp/

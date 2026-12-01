@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)
+
+FROM --platform=$BUILDPLATFORM rust:1-slim-trixie AS tools-builder
+
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+ARG BUILDARCH
+ARG TARGETARCH
+
+ARG CARGO_LLVM_COV_VERSION="0.9.2"
+ARG CARGO_LLVM_COV_AMD64_SHA256="1e0ed5c64f11e9217f7b9d7c776b3125eab26f27d49313919c909881a2fc7cff"
+ARG CARGO_LLVM_COV_ARM64_SHA256="150331cd34177e52ec9aed2e32dfe624714030752b5436595281af15c778e38e"
+
+ARG CARGO_MUTANTS_VERSION="27.1.0"
+ARG CARGO_MUTANTS_AMD64_SHA256="dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e"
+
+ARG CARGO_DENY_VERSION="0.22.2"
+ARG CARGO_DENY_AMD64_SHA256="9f831cfb5d03a5093c0810091a7bd3b5e4724a1288cbe5718d8ce8cef2590adf"
+ARG CARGO_DENY_ARM64_SHA256="e35a08517fd126a360361b316af76fbbbb55e608ce765010a9b5a537851b80fd"
+
+ARG CARGO_CYCLONEDX_VERSION="0.5.10"
+ARG CARGO_CYCLONEDX_AMD64_SHA256="2e4ef64a53c0a38d4b7d805c593b5f47ecd29821e98d81e484d03abaa0edb95f"
+ARG CARGO_CYCLONEDX_ARM64_SHA256="6931b234914fa9be8686f46bd1ce71358b4be6d4cd3ce6b7082bec2313e59a8e"
+
+ARG SCCACHE_VERSION="0.20.1"
+ARG SCCACHE_AMD64_SHA256="c9f6c5a3ae84d9da0956b28c357a365827bda33f3383647fc0b67484c74a5ea9"
+ARG SCCACHE_ARM64_SHA256="505324daad5fcbb1a3cab5d57d26ef42baf4d10b236df7de93a008196f1f2230"
+
+ARG SQLX_CLI_VERSION="0.9.1"
+
+RUN build_arch="${BUILDARCH:-amd64}" \
+    && target_arch="${TARGETARCH:-amd64}" \
+    && cross_pkgs="" \
+    && if [[ "${target_arch}" != "${build_arch}" ]]; then \
+         case "${target_arch}" in \
+           arm64) cross_pkgs="gcc-aarch64-linux-gnu libc6-dev-arm64-cross" ;; \
+           amd64) cross_pkgs="gcc-x86-64-linux-gnu libc6-dev-amd64-cross" ;; \
+           *) printf 'Unsupported cross TARGETARCH: %s\n' "${target_arch}" >&2; exit 1 ;; \
+         esac; \
+       fi \
+    && DEBIAN_FRONTEND=noninteractive apt-get update -qq \
+    && DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends --no-install-suggests \
+        ca-certificates curl xz-utils build-essential pkg-config ${cross_pkgs} \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN build_arch="${BUILDARCH:-amd64}" \
+    && target_arch="${TARGETARCH:-amd64}" \
+    && mkdir -p /out /tmp/dl /tmp/extract \
+    && case "${target_arch}" in \
+         amd64) \
+           RUST_ARCH="x86_64"; \
+           ELF_MACHINE="X86-64"; \
+           LLVM_COV_SHA="${CARGO_LLVM_COV_AMD64_SHA256}"; \
+           DENY_SHA="${CARGO_DENY_AMD64_SHA256}"; \
+           CDX_SHA="${CARGO_CYCLONEDX_AMD64_SHA256}"; \
+           SCCACHE_SHA="${SCCACHE_AMD64_SHA256}"; \
+           ;; \
+         arm64) \
+           RUST_ARCH="aarch64"; \
+           ELF_MACHINE="AArch64"; \
+           LLVM_COV_SHA="${CARGO_LLVM_COV_ARM64_SHA256}"; \
+           DENY_SHA="${CARGO_DENY_ARM64_SHA256}"; \
+           CDX_SHA="${CARGO_CYCLONEDX_ARM64_SHA256}"; \
+           SCCACHE_SHA="${SCCACHE_ARM64_SHA256}"; \
+           ;; \
+         *) \
+           printf 'Unsupported TARGETARCH: %s\n' "${target_arch}" >&2; \
+           exit 1; \
+           ;; \
+       esac \
+    && RUST_TARGET="${RUST_ARCH}-unknown-linux-gnu" \
+    && CARGO_TARGET_ARGS=() \
+    && if [[ "${target_arch}" != "${build_arch}" ]]; then \
+         rustup target add "${RUST_TARGET}"; \
+         CARGO_TARGET_ARGS=(--target "${RUST_TARGET}"); \
+         if [[ "${target_arch}" == "arm64" ]]; then \
+           export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="aarch64-linux-gnu-gcc"; \
+           export CC_aarch64_unknown_linux_gnu="aarch64-linux-gnu-gcc"; \
+           export AR_aarch64_unknown_linux_gnu="aarch64-linux-gnu-ar"; \
+         else \
+           export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="x86_64-linux-gnu-gcc"; \
+           export CC_x86_64_unknown_linux_gnu="x86_64-linux-gnu-gcc"; \
+           export AR_x86_64_unknown_linux_gnu="x86_64-linux-gnu-ar"; \
+         fi; \
+       fi \
+    && curl -fsSL "https://github.com/taiki-e/cargo-llvm-cov/releases/download/v${CARGO_LLVM_COV_VERSION}/cargo-llvm-cov-${RUST_ARCH}-unknown-linux-gnu.tar.gz" -o /tmp/dl/cargo-llvm-cov.tar.gz \
+    && printf '%s  %s\n' "${LLVM_COV_SHA}" "/tmp/dl/cargo-llvm-cov.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/dl/cargo-llvm-cov.tar.gz -C /tmp/extract \
+    && install -m 0755 /tmp/extract/cargo-llvm-cov /out/cargo-llvm-cov \
+    && rm -rf /tmp/extract/* \
+    && curl -fsSL "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/cargo-deny-${CARGO_DENY_VERSION}-${RUST_ARCH}-unknown-linux-musl.tar.gz" -o /tmp/dl/cargo-deny.tar.gz \
+    && printf '%s  %s\n' "${DENY_SHA}" "/tmp/dl/cargo-deny.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/dl/cargo-deny.tar.gz -C /tmp/extract \
+    && find /tmp/extract -type f -name cargo-deny -exec install -m 0755 {} /out/cargo-deny \; \
+    && rm -rf /tmp/extract/* \
+    && curl -fsSL "https://github.com/CycloneDX/cyclonedx-rust-cargo/releases/download/cargo-cyclonedx-${CARGO_CYCLONEDX_VERSION}/cargo-cyclonedx-${RUST_ARCH}-unknown-linux-gnu.tar.xz" -o /tmp/dl/cargo-cyclonedx.tar.xz \
+    && printf '%s  %s\n' "${CDX_SHA}" "/tmp/dl/cargo-cyclonedx.tar.xz" | sha256sum -c - \
+    && tar -xJf /tmp/dl/cargo-cyclonedx.tar.xz -C /tmp/extract \
+    && find /tmp/extract -type f -name cargo-cyclonedx -exec install -m 0755 {} /out/cargo-cyclonedx \; \
+    && rm -rf /tmp/extract/* \
+    && curl -fsSL "https://github.com/mozilla/sccache/releases/download/v${SCCACHE_VERSION}/sccache-v${SCCACHE_VERSION}-${RUST_ARCH}-unknown-linux-musl.tar.gz" -o /tmp/dl/sccache.tar.gz \
+    && printf '%s  %s\n' "${SCCACHE_SHA}" "/tmp/dl/sccache.tar.gz" | sha256sum -c - \
+    && tar -xzf /tmp/dl/sccache.tar.gz -C /tmp/extract \
+    && find /tmp/extract -type f -name sccache -exec install -m 0755 {} /out/sccache \; \
+    && rm -rf /tmp/extract/* \
+    && if [[ "${target_arch}" == "amd64" ]]; then \
+         curl -fsSL "https://github.com/sourcefrog/cargo-mutants/releases/download/v${CARGO_MUTANTS_VERSION}/cargo-mutants-x86_64-unknown-linux-gnu.tar.gz" -o /tmp/dl/cargo-mutants.tar.gz \
+         && printf '%s  %s\n' "${CARGO_MUTANTS_AMD64_SHA256}" "/tmp/dl/cargo-mutants.tar.gz" | sha256sum -c - \
+         && tar -xzf /tmp/dl/cargo-mutants.tar.gz -C /tmp/extract \
+         && find /tmp/extract -type f -name cargo-mutants -exec install -m 0755 {} /out/cargo-mutants \; ; \
+       else \
+         cargo install --locked "${CARGO_TARGET_ARGS[@]}" --root /tmp/mutants-root cargo-mutants --version "${CARGO_MUTANTS_VERSION}" \
+         && install -m 0755 /tmp/mutants-root/bin/cargo-mutants /out/cargo-mutants \
+         && rm -rf /tmp/mutants-root; \
+       fi \
+    && cargo install --locked "${CARGO_TARGET_ARGS[@]}" --root /tmp/sqlx-root --no-default-features --features rustls,postgres sqlx-cli --version "${SQLX_CLI_VERSION}" \
+    && install -m 0755 /tmp/sqlx-root/bin/sqlx /out/sqlx \
+    && install -m 0755 /tmp/sqlx-root/bin/cargo-sqlx /out/cargo-sqlx \
+    && for bin in cargo-llvm-cov cargo-mutants cargo-deny cargo-cyclonedx sqlx cargo-sqlx sccache; do \
+         test -x "/out/${bin}"; \
+         readelf -h "/out/${bin}" | grep -q "Machine:.*${ELF_MACHINE}"; \
+       done \
+    && rm -rf /tmp/dl /tmp/extract /tmp/sqlx-root /usr/local/cargo/registry /usr/local/cargo/git
+
+FROM rust:1-slim-trixie
+
+SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
+
+ENV HOME="/tmp" \
+    RUSTUP_HOME="/usr/local/rustup" \
+    CARGO_HOME="/cargo" \
+    CARGO_TARGET_DIR="/tmp/target" \
+    SCCACHE_DIR="/tmp/sccache" \
+    PATH="/usr/local/bin:/usr/local/cargo/bin:$PATH"
+
+WORKDIR /workspace
+
+RUN DEBIAN_FRONTEND=noninteractive apt-get update -qq \
+    && DEBIAN_FRONTEND=noninteractive apt-get -y dist-upgrade \
+    && DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends --no-install-suggests \
+        build-essential pkg-config ca-certificates tzdata curl git bash \
+    && apt-get clean \
+    && DEBIAN_FRONTEND=noninteractive apt-get -y autoremove --purge \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /root/.cache /tmp/*
+
+RUN rustup component add rustfmt clippy llvm-tools-preview
+
+COPY --from=tools-builder /out/ /usr/local/bin/
+
+RUN groupadd -g 10001 appgroup \
+    && useradd -u 10001 -g appgroup -m -d /home/appuser -s /usr/sbin/nologin appuser \
+    && mkdir -p /workspace /cargo \
+    && chmod -R a+rX /usr/local/rustup /usr/local/cargo /usr/local/bin /cargo \
+    && chown -R 10001:10001 /workspace /cargo /home/appuser \
+    && rm -rf /root/.cache \
+    && find /tmp -mindepth 1 -delete
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD rustc --version >/dev/null && cargo --version >/dev/null && cargo llvm-cov --version >/dev/null || exit 1
+
+ARG BUILD_DATE
+LABEL org.opencontainers.image.authors="Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)" \
+      org.opencontainers.image.title="sinfallas/base-rust" \
+      org.opencontainers.image.description="Hardened non-root Rust stable QA-11X v3.0 runner with rustfmt, clippy, llvm-tools, cargo-llvm-cov, cargo-mutants, cargo-deny, cargo-cyclonedx, sqlx-cli (postgres+rustls) and sccache" \
+      org.opencontainers.image.source="https://hub.docker.com/r/sinfallas/base-rust" \
+      org.opencontainers.image.licenses="GPL-2.0-only" \
+      org.opencontainers.image.created="${BUILD_DATE}"
+
+USER 10001:10001
+CMD ["/bin/bash"]
