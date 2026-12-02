@@ -2,11 +2,11 @@
 
 **Non-Root Ephemeral Rust QA & DevSecOps Docker Image for [`QA-11X`](https://github.com/tecno-consultores/qa-11x) (`Rule Zero` Compliant).**
 
-[![License: GPL v2](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](LICENSE)
+[![License: GPL v2](https://img.shields.io/badge/License-GPL--2.0--only-blue.svg)](https://github.com/tecno-consultores/base-rust/blob/main/LICENSE)
 [![Docker Pulls](https://img.shields.io/docker/pulls/sinfallas/base-rust)](https://hub.docker.com/r/sinfallas/base-rust)
 [![Rule Zero: Ephemeral Docker](https://img.shields.io/badge/Rule%20Zero-Non--Root%20%7C%20Offline--Ready-0db7ed)](https://github.com/tecno-consultores/qa-11x)
-[![Multi-Arch](https://img.shields.io/badge/Arch-linux%2Famd64%20%7C%20linux%2Farm64-informational)](#supported-tags--architectures)
-[![Trivy Scan](https://img.shields.io/badge/Trivy-HIGH%2FCRITICAL%20%3D%200-brightgreen)](#security--rule-zero-guarantees)
+[![Multi-Arch](https://img.shields.io/badge/Arch-linux%2Famd64%20%7C%20linux%2Farm64-informational)](https://hub.docker.com/r/sinfallas/base-rust)
+[![Trivy Scan](https://img.shields.io/badge/Trivy-HIGH%2FCRITICAL%20%3D%200-brightgreen)](https://github.com/tecno-consultores/base-rust)
 
 `sinfallas/base-rust` is the official zero-host-contamination Rust execution environment for the **QA-11X** standard. It packages the Rust stable toolchain (`rust:1-slim-trixie`) alongside strict static analysis, LCOV code coverage, incremental mutation testing, supply-chain auditing, CycloneDX SBOM generation, PostgreSQL (`rustls`) SQLx CLI, and compilation caching—engineered to run deterministically under arbitrary non-root UIDs (`-u "$(id -u):$(id -g)"`) and air-gapped networks (`--network none --read-only`).
 
@@ -28,9 +28,11 @@
 
 ## 🏷️ Supported Tags & Architectures
 
-Built for **`linux/amd64`** and **`linux/arm64`** with continuous vulnerability gating (`Trivy HIGH/CRITICAL = 0`) using explicit `Dockerfile-stable`:
+Built for **`linux/amd64`** and **`linux/arm64`** with continuous vulnerability gating (`Trivy HIGH/CRITICAL = 0`) using `Dockerfile-stable` orchestrated by `docker-bake.hcl`:
 
-* `sinfallas/base-rust:stable` / `sinfallas/base-rust:latest` (`Dockerfile-stable`) — Active stable Rust toolchain (`rust:1-slim-trixie`) + full QA-11X binary suite in `/usr/local/bin`.
+| Tag | Rust Toolchain / Base OS | Architectures | Notes / Channel |
+| :--- | :--- | :--- | :--- |
+| `latest`, `stable` | Rust `stable` (`rust:1-slim-trixie`) | `linux/amd64`, `linux/arm64` | Active stable toolchain + full QA-11X binary suite in `/usr/local/bin` |
 
 ---
 
@@ -147,17 +149,23 @@ To guarantee smooth execution under `-u "$(id -u):$(id -g)"` with `--network non
 
 ---
 
-## 🛠️ Local Build & Trivy Certification
+## 🛠️ Local Build, `docker-bake.hcl` & Trivy Certification
+
+The embedded `example/` crate includes a real pinned dependency (`itoa`), validating `cargo fetch --locked`, read-only `/cargo:ro`, `cargo-llvm-cov`, `cargo-mutants`, `sccache` (`Compile requests > 0`), `cargo deny`, `cargo cyclonedx`, and a negative `clippy -- -D warnings` fixture:
 
 ```bash
-# Build, run offline/read-only smoke validation and Trivy gate locally without pushing
+# Preview resolved Bake plan and audit Dockerfile-stable IaC
+./build.sh --print
+./build.sh --check
+
+# Build, run offline/read-only positive + negative validation and Trivy gate locally without pushing
 ./build.sh --local
 
-# Or build manually from Dockerfile-stable
-DOCKER_BUILDKIT=1 docker build -f Dockerfile-stable -t sinfallas/base-rust:stable -t sinfallas/base-rust:latest .
+# Verify linux/arm64 execution explicitly
+./build.sh --arm64-check
 
 # Certify zero HIGH/CRITICAL vulnerabilities (Rule Zero gate)
-docker run --rm \
+docker run --rm --restart=no \
   -v /var/run/docker.sock:/var/run/docker.sock:ro \
   -v qa11x_trivy_cache:/root/.cache/trivy \
   aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb image \
@@ -169,8 +177,10 @@ docker run --rm \
 
 ---
 
-## 📄 Author, Copyright & License
+## 📄 Source Code, Author, Copyright & License
 
+* **GitHub Repository:** [https://github.com/tecno-consultores/base-rust](https://github.com/tecno-consultores/base-rust)
+* **Docker Hub:** [https://hub.docker.com/r/sinfallas/base-rust](https://hub.docker.com/r/sinfallas/base-rust)
 * **Author:** Jesus Palencia (`<sinfallas@gmail.com>`)
 * **Copyright:** `Copyright (C) 2026 Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)`
-* **License:** Distributed under the [GNU General Public License v2.0 only (`GPL-2.0-only`)](LICENSE).
+* **License:** Distributed under the [GNU General Public License v2.0 only (`GPL-2.0-only`)](https://github.com/tecno-consultores/base-rust/blob/main/LICENSE).

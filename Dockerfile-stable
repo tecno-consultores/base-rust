@@ -159,12 +159,14 @@ RUN groupadd -g 10001 appgroup \
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD rustc --version >/dev/null && cargo --version >/dev/null && cargo llvm-cov --version >/dev/null || exit 1
 
-ARG BUILD_DATE
+ARG BUILD_DATE=""
 LABEL org.opencontainers.image.authors="Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)" \
       org.opencontainers.image.title="sinfallas/base-rust" \
       org.opencontainers.image.description="Hardened non-root Rust stable QA-11X v3.0 runner with rustfmt, clippy, llvm-tools, cargo-llvm-cov, cargo-mutants, cargo-deny, cargo-cyclonedx, sqlx-cli (postgres+rustls) and sccache" \
-      org.opencontainers.image.source="https://hub.docker.com/r/sinfallas/base-rust" \
+      org.opencontainers.image.source="https://github.com/tecno-consultores/base-rust" \
+      org.opencontainers.image.url="https://hub.docker.com/r/sinfallas/base-rust" \
       org.opencontainers.image.licenses="GPL-2.0-only" \
+      org.opencontainers.image.version="stable" \
       org.opencontainers.image.created="${BUILD_DATE}"
 
 USER 10001:10001

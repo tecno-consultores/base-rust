@@ -7,3 +7,4 @@ description = "Minimal smoke crate for sinfallas/base-rust QA-11X offline certif
 publish = false
 
 [dependencies]
+itoa = "1.0.15"
