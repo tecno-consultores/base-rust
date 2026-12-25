@@ -4,7 +4,12 @@ All notable changes to `sinfallas/base-rust` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] - 2026-12-18
+## [Unreleased] - 2026-12-25
+
+### Changed
+- Bumped `sccache` `0.21.0` → `0.23.0` with verified `amd64`/`arm64` SHA-256 checksums in `Dockerfile-stable`.
+
+## [2026-12-18]
 
 ### Changed
 - Bumped `cargo-llvm-cov` `0.9.2` → `0.9.4`, `cargo-deny` `0.22.2` → `0.22.3`, and `sccache` `0.20.1` → `0.21.0` with verified `amd64`/`arm64` SHA-256 checksums in `Dockerfile-stable`.
